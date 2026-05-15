@@ -1,5 +1,5 @@
-import { SELECT_PROBLEM_QUERY } from './query'
-import type { SelectProblemData } from './types'
+import { SELECT_PROBLEM_QUERY } from './query.js'
+import type { SelectProblemData } from './types.js'
 
 export class GraphQLProxyError extends Error {
   constructor(public readonly errors: unknown) {

@@ -1,48 +1,46 @@
 # cloudfree-leetcode-worker
 
-Cloudflare Worker that proxies LeetCode CN GraphQL `selectProblem` for the Obsidian QuickAdd script (`leetcode-quickadd.js`). Replaces a localhost Express server with a free edge endpoint.
+Node/Docker service that proxies LeetCode CN GraphQL `selectProblem` for the Obsidian QuickAdd script (`leetcode-quickadd.js`). Replaces a localhost Express server with a small Hono API.
 
 ## Endpoint
 
 `GET /select?titleSlug=<slug>`
-
-**Headers:**
-- `CF-Access-Client-Id: <CLIENT_ID>` — required when Cloudflare Access protects the Worker
-- `CF-Access-Client-Secret: <CLIENT_SECRET>` — required when Cloudflare Access protects the Worker
 
 **Responses:**
 - `200` — JSON matching the original `formatQuestionData` shape (link, questionId, questionFrontendId, questionTitle, questionTranslatedTitle, titleSlug, difficulty, isPaidOnly, question, exampleTestcases, topicTags, hints, solution, companyTagStats, likes, dislikes, similarQuestions)
 - `400` — missing/empty `titleSlug`
 - `502` — LeetCode GraphQL error or network failure
 
-Successful responses are cached at the edge for 24h via Cloudflare Cache API, keyed by full URL (so per `titleSlug`).
+Successful responses are cached for 24h. Docker/Node uses in-memory cache, so cache is cleared on container restart.
 
 ## Local development
 
 ```bash
 npm install
-npm run dev                      # http://127.0.0.1:8787
-npm test                         # vitest in workerd
+npm run dev:node                  # http://127.0.0.1:3000
+npm test
 npm run typecheck
 ```
 
-## Deploy
+## Docker
 
 ```bash
-wrangler login
-npm run deploy                   # publishes to https://<name>.<account>.workers.dev
+docker build -t cloudfree-leetcode-worker .
+docker run --rm -p 3000:3000 cloudfree-leetcode-worker
 ```
 
-Protect the deployed Worker with Cloudflare Access Service Auth. Create a Cloudflare Access application for the Worker domain, add a Service Auth policy, then create a service token.
+Test:
+
+```bash
+curl -i 'http://127.0.0.1:3000/select?titleSlug=two-sum'
+```
 
 ## QuickAdd client update
 
 In `~/Obsidian/.../bin/scripts/leetcode-quickadd.js`:
 
 ```js
-const API_URL = "https://<name>.<account>.workers.dev/select"
-const CF_ACCESS_CLIENT_ID = "<service-token-client-id>"
-const CF_ACCESS_CLIENT_SECRET = "<service-token-client-secret>"
+const API_URL = "http://127.0.0.1:3000/select"
 
 // inside getLeetCodeProblem:
 const response = await request({
@@ -51,13 +49,11 @@ const response = await request({
   cache: 'no-cache',
   headers: {
     'Content-Type': 'application/json',
-    'CF-Access-Client-Id': CF_ACCESS_CLIENT_ID,
-    'CF-Access-Client-Secret': CF_ACCESS_CLIENT_SECRET,
   },
 })
 ```
 
-Store the service token outside source control.
+If you expose the container publicly, put authentication in front of it at the reverse proxy layer.
 
 ## License
 

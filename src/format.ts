@@ -1,4 +1,4 @@
-import type { FormattedQuestion, SelectProblemData } from './types'
+import type { FormattedQuestion, SelectProblemData } from './types.js'
 
 export function formatQuestionData(data: SelectProblemData): FormattedQuestion {
   const q = data.question

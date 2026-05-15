@@ -5,18 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "dev:node": "tsx src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hono/node-server": "^2.0.2",
     "hono": "^4.6.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.16.5",
     "@cloudflare/workers-types": "^4.20250101.0",
     "msw": "^2.14.6",
+    "tsx": "^4.22.0",
     "typescript": "^5.6.0",
     "vitest": "^4.1.6",
     "wrangler": "^4.91.0"
