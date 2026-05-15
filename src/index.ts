@@ -7,14 +7,6 @@ const CACHE_TTL_SECONDS = 60 * 60 * 24 // 24h
 
 const app = new Hono<{ Bindings: Env }>()
 
-app.use('*', async (c, next) => {
-  const auth = c.req.header('Authorization')
-  if (auth !== `Bearer ${c.env.AUTH_TOKEN}`) {
-    return c.json({ error: 'unauthorized' }, 401)
-  }
-  await next()
-})
-
 app.get('/select', async (c) => {
   const titleSlug = c.req.query('titleSlug')
   if (!titleSlug) {

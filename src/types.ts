@@ -1,6 +1,4 @@
-export interface Env {
-  AUTH_TOKEN: string
-}
+export interface Env {}
 
 export interface TopicTag {
   name: string
