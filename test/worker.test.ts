@@ -1,15 +1,13 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest'
-import { SELF, fetchMock } from 'cloudflare:test'
+import { describe, it, expect } from 'vitest'
+import { exports } from 'cloudflare:workers'
+import { http, HttpResponse } from 'msw'
+import { server } from './server'
 
-beforeAll(() => {
-  fetchMock.activate()
-  fetchMock.disableNetConnect()
-})
-
-afterEach(() => {
-  // any unconsumed interceptors are a bug; assert none remain
-  fetchMock.assertNoPendingInterceptors()
-})
+const worker = exports as unknown as {
+  default: {
+    fetch: typeof fetch
+  }
+}
 
 const sampleQuestion = {
   questionId: '1',
@@ -32,35 +30,37 @@ const sampleQuestion = {
 }
 
 function mockLeetCodeOk(question = sampleQuestion) {
-  fetchMock
-    .get('https://leetcode.cn')
-    .intercept({ path: '/graphql', method: 'POST' })
-    .reply(200, { data: { question } }, { headers: { 'Content-Type': 'application/json' } })
+  server.use(
+    http.post('https://leetcode.cn/graphql', () => {
+      return HttpResponse.json({ data: { question } })
+    })
+  )
 }
 
 function mockLeetCodeError() {
-  fetchMock
-    .get('https://leetcode.cn')
-    .intercept({ path: '/graphql', method: 'POST' })
-    .reply(200, { errors: [{ message: 'boom' }] }, { headers: { 'Content-Type': 'application/json' } })
+  server.use(
+    http.post('https://leetcode.cn/graphql', () => {
+      return HttpResponse.json({ errors: [{ message: 'boom' }] })
+    })
+  )
 }
 
 describe('worker auth + validation', () => {
   it('returns 401 when Authorization header is missing', async () => {
-    const res = await SELF.fetch('https://worker.test/select?titleSlug=two-sum')
+    const res = await worker.default.fetch('https://worker.test/select?titleSlug=two-sum')
     expect(res.status).toBe(401)
     expect(await res.json()).toEqual({ error: 'unauthorized' })
   })
 
   it('returns 401 when Bearer token is wrong', async () => {
-    const res = await SELF.fetch('https://worker.test/select?titleSlug=two-sum', {
+    const res = await worker.default.fetch('https://worker.test/select?titleSlug=two-sum', {
       headers: { Authorization: 'Bearer wrong' },
     })
     expect(res.status).toBe(401)
   })
 
   it('returns 400 when titleSlug query param is missing', async () => {
-    const res = await SELF.fetch('https://worker.test/select', {
+    const res = await worker.default.fetch('https://worker.test/select', {
       headers: { Authorization: 'Bearer test-token' },
     })
     expect(res.status).toBe(400)
@@ -73,7 +73,7 @@ describe('worker auth + validation', () => {
 describe('worker /select integration', () => {
   it('returns 200 with formatted shape on happy path', async () => {
     mockLeetCodeOk()
-    const res = await SELF.fetch('https://worker.test/select?titleSlug=two-sum', {
+    const res = await worker.default.fetch('https://worker.test/select?titleSlug=two-sum', {
       headers: { Authorization: 'Bearer test-token' },
     })
     expect(res.status).toBe(200)
@@ -90,19 +90,24 @@ describe('worker /select integration', () => {
   })
 
   it('caches: second call to same titleSlug does not hit LeetCode', async () => {
-    mockLeetCodeOk({ ...sampleQuestion, titleSlug: 'cache-me' })
+    let count = 0
+    server.use(
+      http.post('https://leetcode.cn/graphql', () => {
+        count += 1
+        return HttpResponse.json({ data: { question: { ...sampleQuestion, titleSlug: 'cache-me' } } })
+      })
+    )
     const url = 'https://worker.test/select?titleSlug=cache-me'
     const headers = { Authorization: 'Bearer test-token' }
 
-    const r1 = await SELF.fetch(url, { headers })
+    const r1 = await worker.default.fetch(url, { headers })
     expect(r1.status).toBe(200)
 
-    // No new interceptor registered → if worker tries to fetch again, it errors (disableNetConnect).
-    const r2 = await SELF.fetch(url, { headers })
+    const r2 = await worker.default.fetch(url, { headers })
     expect(r2.status).toBe(200)
-    // Body must match cached
     const body = (await r2.json()) as Record<string, unknown>
     expect(body.titleSlug).toBe('cache-me')
+    expect(count).toBe(1)
   })
 
   it('returns 502 when LeetCode GraphQL returns errors[] and does not cache', async () => {
@@ -110,12 +115,11 @@ describe('worker /select integration', () => {
     const url = 'https://worker.test/select?titleSlug=err-slug'
     const headers = { Authorization: 'Bearer test-token' }
 
-    const r1 = await SELF.fetch(url, { headers })
+    const r1 = await worker.default.fetch(url, { headers })
     expect(r1.status).toBe(502)
 
-    // Second call: register a NEW success interceptor; if cache had stored the 502 it would never fire.
     mockLeetCodeOk({ ...sampleQuestion, titleSlug: 'err-slug' })
-    const r2 = await SELF.fetch(url, { headers })
+    const r2 = await worker.default.fetch(url, { headers })
     expect(r2.status).toBe(200)
   })
 })
