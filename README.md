@@ -1,4 +1,4 @@
-# cloudfree-leetcode-worker
+# leetcode-cn-proxy
 
 Node/Docker service that proxies LeetCode CN GraphQL `selectProblem` for the Obsidian QuickAdd script (`leetcode-quickadd.js`). Replaces a localhost Express server with a small Hono API.
 
@@ -17,7 +17,7 @@ Successful responses are cached for 24h. Docker/Node uses in-memory cache, so ca
 
 ```bash
 npm install
-npm run dev:node                  # http://127.0.0.1:3000
+npm run dev                       # http://127.0.0.1:3000
 npm test
 npm run typecheck
 ```
@@ -25,8 +25,8 @@ npm run typecheck
 ## Docker
 
 ```bash
-docker build -t cloudfree-leetcode-worker .
-docker run --rm -p 3000:3000 cloudfree-leetcode-worker
+docker build -t leetcode-cn-proxy .
+docker run --rm -p 3000:3000 leetcode-cn-proxy
 ```
 
 Test:
