@@ -41,7 +41,7 @@ async function getCachedResponse(cacheKey: Request): Promise<Response | undefine
   })
 }
 
-async function putCachedResponse(cacheKey: Request, body: string, headers: HeadersInit): Promise<void> {
+async function putCachedResponse(cacheKey: Request, body: string, headers: Record<string, string>): Promise<void> {
   const cache = getWorkerCache()
   if (cache) {
     await cache.put(cacheKey, new Response(body, { status: 200, headers }))

@@ -1,13 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { exports } from 'cloudflare:workers'
 import { http, HttpResponse } from 'msw'
 import { server } from './server'
-
-const worker = exports as unknown as {
-  default: {
-    fetch: typeof fetch
-  }
-}
+import app from '../src/index'
 
 const sampleQuestion = {
   questionId: '1',
@@ -47,7 +41,7 @@ function mockLeetCodeError() {
 
 describe('worker validation', () => {
   it('returns 400 when titleSlug query param is missing', async () => {
-    const res = await worker.default.fetch('https://worker.test/select')
+    const res = await app.fetch(new Request('https://worker.test/select'))
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, string>
     expect(body.error).toBe('Missing or invalid query parameter: titleSlug')
@@ -58,7 +52,7 @@ describe('worker validation', () => {
 describe('worker /select integration', () => {
   it('returns 200 with formatted shape on happy path', async () => {
     mockLeetCodeOk()
-    const res = await worker.default.fetch('https://worker.test/select?titleSlug=two-sum')
+    const res = await app.fetch(new Request('https://worker.test/select?titleSlug=two-sum'))
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, unknown>
     expect(body).toMatchObject({
@@ -81,10 +75,10 @@ describe('worker /select integration', () => {
       })
     )
     const url = 'https://worker.test/select?titleSlug=cache-me'
-    const r1 = await worker.default.fetch(url)
+    const r1 = await app.fetch(new Request(url))
     expect(r1.status).toBe(200)
 
-    const r2 = await worker.default.fetch(url)
+    const r2 = await app.fetch(new Request(url))
     expect(r2.status).toBe(200)
     const body = (await r2.json()) as Record<string, unknown>
     expect(body.titleSlug).toBe('cache-me')
@@ -94,11 +88,11 @@ describe('worker /select integration', () => {
   it('returns 502 when LeetCode GraphQL returns errors[] and does not cache', async () => {
     mockLeetCodeError()
     const url = 'https://worker.test/select?titleSlug=err-slug'
-    const r1 = await worker.default.fetch(url)
+    const r1 = await app.fetch(new Request(url))
     expect(r1.status).toBe(502)
 
-    mockLeetCodeOk({ ...sampleQuestion, titleSlug: 'err-slug' })
-    const r2 = await worker.default.fetch(url)
+    mockLeetCodeOk({ ...sampleQuestion, titleSlug: 'err-slug-2' })
+    const r2 = await app.fetch(new Request('https://worker.test/select?titleSlug=err-slug-2'))
     expect(r2.status).toBe(200)
   })
 })
