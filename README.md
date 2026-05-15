@@ -56,3 +56,7 @@ const response = await request({
 ```
 
 (Or expose `AUTH_TOKEN` as a QuickAdd setting instead of hardcoding it.)
+
+## License
+
+MIT. This project is adapted from [alfaarghya/alfa-leetcode-api](https://github.com/alfaarghya/alfa-leetcode-api), also licensed under MIT. Original copyright notice is retained in `LICENSE`.
